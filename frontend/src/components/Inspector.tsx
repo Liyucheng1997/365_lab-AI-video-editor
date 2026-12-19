@@ -1,3 +1,4 @@
+import { Clapperboard, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { api, assetUrl, fmt } from '../api'
 import { assetOf, findClip, speedOf, uid, useStore } from '../store'
@@ -103,7 +104,8 @@ function VideoPanel({ c }: { c: VideoClip }) {
     <div className="asset-line">
       {a?.thumb && <img src={assetUrl(project.id, a.id, 'thumb')} />}
       <div><b>{a?.name}</b><div className="muted small">{a ? `${a.width}×${a.height} · ${fmt(a.duration)}${a.hdr ? ' · HDR' : ''}` : '素材丢失'}</div>
-        {c.note && <div className="small note">🎬 {c.note}</div>}</div>
+        {a?.missing && <div className="status s-warn" style={{ marginTop: 4 }}>找不到原文件，请在素材面板重新链接</div>}
+        {c.note && <div className="small note"><Clapperboard size={13} strokeWidth={1.75} /><span>{c.note}</span></div>}</div>
     </div>
     <section>
       <h4>时间与变速</h4>
@@ -314,11 +316,11 @@ function AudioPanel({ c, track }: { c: AudioClip; track: Track }) {
         <div key={i} className="line-edit">
           <input value={l.zh} onChange={e => { const n = [...lines]; n[i] = { ...l, zh: e.target.value }; setLines(n) }} />
           <input className="en" value={l.en} onChange={e => { const n = [...lines]; n[i] = { ...l, en: e.target.value }; setLines(n) }} />
-          <button className="mini" title="删除这句" onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button>
+          <button className="mini" title="删除这句" onClick={() => setLines(lines.filter((_, j) => j !== i))}><X size={13} strokeWidth={1.9} /></button>
         </div>
       ))}
       <div className="row-btns">
-        <button className="ghost sm" onClick={() => setLines([...lines, { zh: '', en: '' }])}>＋ 加一句</button>
+        <button className="ghost sm" onClick={() => setLines([...lines, { zh: '', en: '' }])}><Plus size={13} strokeWidth={2} />加一句</button>
         <button className="primary sm" disabled={busy} onClick={revoice}>{busy ? '配音中…' : '重新配音'}</button>
       </div>
     </section>}

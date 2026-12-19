@@ -1,3 +1,4 @@
+import { Check, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assetUrl, fmt, textPng } from '../api'
 import { assetOf, speedOf, useStore } from '../store'
@@ -288,12 +289,12 @@ export function PlayerBar() {
     <div className="playerbar">
       <span className="tc">{fmt(time)} <i>/ {fmt(total)}</i></span>
       <div className="pb-mid">
-        <button className="icon" title="回到开头 (Home)" onClick={() => useStore.getState().setTime(0)}>⏮</button>
-        <button className="icon play" title="播放/暂停 (空格)" onClick={() => useStore.getState().setPlaying(!playing)}>{playing ? '⏸' : '▶'}</button>
-        <button className="icon" title="到结尾 (End)" onClick={() => useStore.getState().setTime(total)}>⏭</button>
+        <button className="icon" title="回到开头 (Home)" onClick={() => useStore.getState().setTime(0)}><SkipBack size={16} strokeWidth={1.75} /></button>
+        <button className="play" title="播放/暂停 (空格)" onClick={() => useStore.getState().setPlaying(!playing)}>{playing ? <Pause size={17} strokeWidth={2} fill="currentColor" /> : <Play size={17} strokeWidth={2} fill="currentColor" style={{ marginLeft: 2 }} />}</button>
+        <button className="icon" title="到结尾 (End)" onClick={() => useStore.getState().setTime(total)}><SkipForward size={16} strokeWidth={1.75} /></button>
       </div>
       <button className={'ghost sm' + (exact ? ' on' : '')} disabled={busy} onClick={grab}
-        title="用导出时同一套渲染管线（含防抖、调色、慢放补帧）渲染当前帧">{busy ? '渲染中…' : exact ? '✓ 成片效果' : '成片效果预览'}</button>
+        title="用导出时同一套渲染管线（含防抖、调色、慢放补帧）渲染当前帧">{busy ? '渲染中…' : exact ? <><Check size={13} strokeWidth={2.2} />成片效果</> : '成片效果预览'}</button>
     </div>
   )
 }

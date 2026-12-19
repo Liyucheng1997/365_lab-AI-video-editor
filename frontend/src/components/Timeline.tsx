@@ -1,10 +1,12 @@
+import { AudioLines, Copy, Eye, EyeOff, Film, Minus, Plus, Redo2, Scissors, Trash2, Type, Undo2, Volume2, VolumeX } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { assetUrl, fmt, peaks } from '../api'
 import { assetOf, findClip, speedOf, uid, useStore } from '../store'
+import { ICO } from './ui'
 import type { Asset, AudioClip, Clip, Project, TextClip, Timeline as TL, Track, VideoClip } from '../types'
 
 const LANE_H: Record<string, number> = { video: 62, text: 30, audio: 42 }
-const HEAD_W = 112
+const HEAD_W = 124
 
 export default function Timeline() {
   const project = useStore(s => s.project)!
@@ -69,21 +71,21 @@ function Toolbar({ scroll }: { scroll: React.RefObject<HTMLDivElement> }) {
   }
   return (
     <div className="tl-toolbar">
-      <button className="icon" title="撤销 (Ctrl+Z)" disabled={!st.past.length} onClick={st.undo}>↶</button>
-      <button className="icon" title="重做 (Ctrl+Y)" disabled={!st.future.length} onClick={st.redo}>↷</button>
+      <button className="icon" title="撤销 (Ctrl+Z)" disabled={!st.past.length} onClick={st.undo}><Undo2 {...ICO} /></button>
+      <button className="icon" title="重做 (Ctrl+Y)" disabled={!st.future.length} onClick={st.redo}><Redo2 {...ICO} /></button>
       <span className="sep" />
-      <button className="tool" title="在播放头处分割 (S)" onClick={splitAtPlayhead}>✂ 分割</button>
-      <button className="tool" title="删除 (Delete)，Shift+Delete 删除并让后面的片段前移" disabled={!sel.length} onClick={() => deleteSelected(false)}>🗑 删除</button>
-      <button className="tool" title="复制一份放到后面 (Ctrl+D)" disabled={!sel.length} onClick={duplicateSelected}>⧉ 复制</button>
-      <button className="tool" title="在播放头处添加文字" onClick={() => addText('caption')}>T 文字</button>
+      <button className="tool" title="在播放头处分割 (S)" onClick={splitAtPlayhead}><Scissors size={14} strokeWidth={1.75} />分割</button>
+      <button className="tool" title="删除 (Delete)，Shift+Delete 删除并让后面的片段前移" disabled={!sel.length} onClick={() => deleteSelected(false)}><Trash2 size={14} strokeWidth={1.75} />删除</button>
+      <button className="tool" title="复制一份放到后面 (Ctrl+D)" disabled={!sel.length} onClick={duplicateSelected}><Copy size={14} strokeWidth={1.75} />复制</button>
+      <button className="tool" title="在播放头处添加文字" onClick={() => addText('caption')}><Type size={14} strokeWidth={1.75} />文字</button>
       <span className="sep" />
       <label className="chk" title="拖动时吸附到其他片段边缘和播放头"><input type="checkbox" checked={st.snap} onChange={e => useStore.setState({ snap: e.target.checked })} />吸附</label>
       <div className="grow" />
-      <span className="muted small">{st.saving ? '保存中…' : st.dirty ? '未保存' : '已自动保存'}</span>
+      <span className={'status ' + (st.saving ? 's-busy' : st.dirty ? 's-warn' : 's-ok')}>{st.saving ? '保存中…' : st.dirty ? '未保存' : '已自动保存'}</span>
       <span className="sep" />
-      <button className="icon" title="缩小" onClick={() => st.setZoom(st.zoom / 1.3)}>－</button>
+      <button className="icon" title="缩小" onClick={() => st.setZoom(st.zoom / 1.3)}><Minus {...ICO} /></button>
       <input type="range" min={4} max={400} value={st.zoom} onChange={e => st.setZoom(+e.target.value)} className="zoom" />
-      <button className="icon" title="放大" onClick={() => st.setZoom(st.zoom * 1.3)}>＋</button>
+      <button className="icon" title="放大" onClick={() => st.setZoom(st.zoom * 1.3)}><Plus {...ICO} /></button>
       <button className="tool" title="缩放到整个时间线" onClick={fit}>适配</button>
     </div>
   )
@@ -144,9 +146,10 @@ const Lane = memo(function Lane({ track, width, zoom, project }: { track: Track;
   return (
     <div className={`tl-row lane-${track.type}`} style={{ height: h }}>
       <div className="tl-head">
+        <span className={'mod-ico m-' + track.type}>{track.type === 'video' ? <Film size={12} strokeWidth={2} /> : track.type === 'text' ? <Type size={12} strokeWidth={2} /> : <AudioLines size={12} strokeWidth={2} />}</span>
         <span className="tname">{track.name}</span>
-        {track.type !== 'audio' && <button className={'mini' + (track.hidden ? ' off' : '')} title={track.hidden ? '显示轨道' : '隐藏轨道'} onClick={() => toggle('hidden')}>{track.hidden ? '◌' : '◉'}</button>}
-        {track.type !== 'text' && <button className={'mini' + (track.muted ? ' off' : '')} title={track.muted ? '取消静音' : '静音'} onClick={() => toggle('muted')}>{track.muted ? '🔇' : '🔊'}</button>}
+        {track.type !== 'audio' && <button className={'mini' + (track.hidden ? ' off' : '')} title={track.hidden ? '显示轨道' : '隐藏轨道'} onClick={() => toggle('hidden')}>{track.hidden ? <EyeOff size={13} strokeWidth={1.75} /> : <Eye size={13} strokeWidth={1.75} />}</button>}
+        {track.type !== 'text' && <button className={'mini' + (track.muted ? ' off' : '')} title={track.muted ? '取消静音' : '静音'} onClick={() => toggle('muted')}>{track.muted ? <VolumeX size={13} strokeWidth={1.75} /> : <Volume2 size={13} strokeWidth={1.75} />}</button>}
       </div>
       <div className="lane" data-track={track.id} data-type={track.type} style={{ width }}
         onPointerDown={bgDown} onDragOver={e => e.preventDefault()} onDrop={onDrop}>
@@ -186,7 +189,7 @@ const ClipView = memo(function ClipView({ clip, track, zoom, project, sel }: { c
     body = <>
       {tr && tr !== 'none' && <span className="tr-badge" title={'转场：' + trName(tr)}>{trIcon(tr)}</span>}
       <span className="clabel">{c.label ? <b>{c.label}</b> : null}{a?.name.replace(/\.[^.]+$/, '').slice(-10)}</span>
-      <span className="cbadges">{c.freeze ? '定格 ' : Math.abs(sp - 1) > 0.02 ? sp.toFixed(2) + 'x ' : ''}{(c.volume ?? 0) > 0 ? '' : '🔇'}</span>
+      {(c.freeze || Math.abs(sp - 1) > 0.02) && w > 64 && <span className="cbadges">{c.freeze ? '定格' : sp.toFixed(2) + 'x'}</span>}
     </>
   } else if (track.type === 'text') {
     const c = clip as TextClip
@@ -212,7 +215,7 @@ const ClipView = memo(function ClipView({ clip, track, zoom, project, sel }: { c
 })
 
 const trName = (t: string) => ({ fade: '叠化', black: '黑场', white: '白场', flash: '闪白' } as any)[t] || t
-const trIcon = (t: string) => ({ fade: '⧓', black: '◐', white: '◑', flash: '✦' } as any)[t] || ''
+const trIcon = (t: string) => ({ fade: '叠', black: '黑', white: '白', flash: '闪' } as any)[t] || ''
 
 function Wave({ pid, asset, inT, dur, w, h }: { pid: string; asset: Asset; inT: number; dur: number; w: number; h: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -224,7 +227,7 @@ function Wave({ pid, asset, inT, dur, w, h }: { pid: string; asset: Asset; inT: 
     if (!cv || !data) return
     const ctx = cv.getContext('2d')!
     ctx.clearRect(0, 0, cv.width, cv.height)
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.fillStyle = '#8e8e93' // 中性灰，深浅两种主题下都看得清
     const n = data.peaks.length
     for (let x = 0; x < cw; x += 2) {
       const t0 = inT + (x / cw) * dur, t1 = inT + ((x + 2) / cw) * dur

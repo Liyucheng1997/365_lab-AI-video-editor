@@ -21,7 +21,10 @@ interface State {
   jobs: Job[]
   toast: { msg: string; kind: 'info' | 'error' } | null
   exactFrame: string | null
+  confirmBox: { title: string; msg?: string; ok?: string; danger?: boolean; resolve: (v: boolean) => void } | null
 
+  /** 应用内确认框，代替浏览器原生 confirm */
+  ask: (title: string, opts?: { msg?: string; ok?: string; danger?: boolean }) => Promise<boolean>
   load: (pid: string) => Promise<void>
   reload: (parts: ('assets' | 'script' | 'timeline' | 'all')[]) => Promise<void>
   setTab: (t: Tab) => void
@@ -43,16 +46,59 @@ interface State {
 
 let saveTimer: any = null
 let metaTimer: any = null
+/** patchProject 改过、还没发给后端的字段 */
+const pendingMeta = new Set<string>()
+const backupKey = (pid: string) => 'aicut.unsaved.' + pid
+
+/** 关页面 / 刷新时调用：把还没保存的修改发出去，同时在本地留一份备份。
+ *  请求带 keepalive 才能在页面关闭后继续发完，但它有 64KB 上限；超过上限或没发完时，
+ *  下次打开项目会从本地备份恢复（见 load）。 */
+export function flushOnExit() {
+  const st = useStore.getState()
+  const p = st.project
+  if (!p) return
+  clearTimeout(saveTimer)
+  clearTimeout(metaTimer)
+  const body: any = {}
+  pendingMeta.forEach(k => (body[k] = (p as any)[k]))
+  pendingMeta.clear()
+  if (st.dirty || st.saving) body.timeline = p.timeline
+  if (!Object.keys(body).length) return
+  const json = JSON.stringify(body)
+  try { localStorage.setItem(backupKey(p.id), JSON.stringify({ t: Date.now() / 1000, body })) } catch { /* 备份放不下就只靠请求 */ }
+  fetch(`/api/projects/${p.id}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: json,
+    keepalive: new Blob([json]).size < 60000,
+  }).catch(() => {})
+  useStore.setState({ dirty: false })
+}
 const clone = <T,>(x: T): T => structuredClone(x)
 
 export const useStore = create<State>((set, get) => ({
   project: null, config: null, tab: 'media',
   past: [], future: [], selected: [], time: 0, playing: false, zoom: 40, snap: true,
-  dirty: false, saving: false, jobs: [], toast: null, exactFrame: null,
+  dirty: false, saving: false, jobs: [], toast: null, exactFrame: null, confirmBox: null,
+
+  ask: (title, opts = {}) => new Promise<boolean>(resolve => set({ confirmBox: { title, ...opts, resolve } })),
 
   async load(pid) {
     const [p, cfg] = await Promise.all([api.project(pid), get().config ? Promise.resolve(get().config) : api.config()])
+    // 上次关页面时没来得及保存的修改：本地备份比后端的新，就恢复并补存
+    let restored: any = null
+    try {
+      const raw = localStorage.getItem(backupKey(pid))
+      localStorage.removeItem(backupKey(pid))
+      const b = raw ? JSON.parse(raw) : null
+      if (b?.body && b.t > p.updatedAt) {
+        const differs = Object.keys(b.body).some(k => JSON.stringify(b.body[k]) !== JSON.stringify((p as any)[k]))
+        if (differs) { Object.assign(p, b.body); restored = b.body }
+      }
+    } catch { /* 备份损坏就忽略 */ }
     set({ project: p, config: cfg, past: [], future: [], selected: [], time: 0, playing: false, dirty: false })
+    if (restored) {
+      api.patch(pid, restored).then(() => get().notify('已恢复上次关闭页面时没保存的修改'))
+        .catch(e => get().notify('恢复未保存的修改失败：' + e.message, 'error'))
+    }
     const js = await api.jobs(pid)
     js.filter(j => j.status === 'running').forEach(j => get().trackJob(j))
     if (!p.timeline.tracks.some(t => t.clips.length) && !p.assets.length) set({ tab: 'media' })
@@ -131,11 +177,12 @@ export const useStore = create<State>((set, get) => ({
     if (!p) return
     set({ project: { ...p, ...part } })
     clearTimeout(metaTimer)
-    const keys = Object.keys(part)
+    Object.keys(part).forEach(k => pendingMeta.add(k))
     metaTimer = setTimeout(() => {
       const cur = get().project!
       const body: any = {}
-      keys.forEach(k => (body[k] = (cur as any)[k]))
+      pendingMeta.forEach(k => (body[k] = (cur as any)[k]))
+      pendingMeta.clear()
       api.patch(cur.id, body).catch(e => get().notify('保存失败：' + e.message, 'error'))
     }, 600)
   },
@@ -154,9 +201,19 @@ export const useStore = create<State>((set, get) => ({
   trackJob(j) {
     if (!j) return
     set({ jobs: [...get().jobs.filter(x => x.id !== j.id), j] })
-    const poll = async () => {
+    const lost = (why: string) => {
+      set({ jobs: get().jobs.filter(x => x.id !== j.id) })
+      get().notify(`${jobName(j.kind)}${why}`, 'error')
+    }
+    const poll = async (fails = 0) => {
       let cur: Job
-      try { cur = await api.job(j.id) } catch { return }
+      try { cur = await api.job(j.id) } catch (e: any) {
+        // 后端明确说没有这个任务：不再等。连不上（多半在重启）：放慢重试，约 2 分钟后放弃。
+        if (e.status === 404) return lost('已中断，请重新执行')
+        if (fails >= 30) return lost('状态未知：一直连不上后端')
+        return setTimeout(() => poll(fails + 1), Math.min(5000, 800 * 1.3 ** fails))
+      }
+      if (!get().jobs.some(x => x.id === j.id)) return
       set({ jobs: get().jobs.map(x => (x.id === j.id ? cur : x)) })
       if (cur.status === 'running') return setTimeout(poll, 800)
       const parts: any = { ingest: ['assets'], analyze: ['assets'], script: ['script', 'assets'], build: ['all'], export: [] }[cur.kind]

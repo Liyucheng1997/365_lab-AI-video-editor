@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ConfirmHost, Toast } from './components/ui'
 import Editor from './pages/Editor'
 import Home from './pages/Home'
 
@@ -10,5 +11,9 @@ export default function App() {
     return () => window.removeEventListener('hashchange', h)
   }, [])
   const m = hash.match(/^#\/p\/([\w-]+)/)
-  return m ? <Editor pid={m[1]} /> : <Home />
+  return <>
+    {m ? <Editor pid={m[1]} /> : <Home />}
+    <ConfirmHost />
+    <Toast />
+  </>
 }

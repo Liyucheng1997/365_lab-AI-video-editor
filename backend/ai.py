@@ -116,13 +116,21 @@ def analyze_batch(assets, brief, sheets):
     return r["assets"]
 
 
-def analyze_assets(assets, brief, sheet_of, job=None, batch=6, workers=4):
+def analyze_assets(assets, brief, sheet_of, job=None, batch=6, workers=4, on_batch=None):
+    """分批并行分析。每批一完成就交给 on_batch 落盘，中途失败或后端重启也不会丢已完成的批次。"""
     groups = [assets[i:i + batch] for i in range(0, len(assets), batch)]
     done = {"n": 0}
     out = {}
+    errors = []
 
     def one(g):
-        res = analyze_batch(g, brief, [sheet_of(a) for a in g])
+        try:
+            res = analyze_batch(g, brief, [sheet_of(a) for a in g])
+        except Exception as e:  # noqa
+            errors.append(str(e) or e.__class__.__name__)
+            return []
+        if on_batch:
+            on_batch(res)
         done["n"] += len(g)
         if job:
             job.progress(0.1 + 0.85 * done["n"] / len(assets), f"已分析 {done['n']}/{len(assets)} 段素材")
@@ -132,6 +140,8 @@ def analyze_assets(assets, brief, sheet_of, job=None, batch=6, workers=4):
         for res in ex.map(one, groups):
             for r in res:
                 out[r["id"]] = r
+    if errors:
+        raise RuntimeError(f"有 {len(errors)} 批素材分析失败（已完成的 {len(out)} 段已保存，再点一次「AI 分析素材」会接着分析剩下的）：{errors[0][:300]}")
     return out
 
 

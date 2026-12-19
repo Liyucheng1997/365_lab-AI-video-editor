@@ -9,7 +9,9 @@ async function req<T>(method: string, url: string, body?: any): Promise<T> {
   if (!r.ok) {
     let msg = r.statusText
     try { msg = (await r.json()).detail || msg } catch { /* */ }
-    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
+    const err: any = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
+    err.status = r.status    // 没有 status 的是网络错误（后端没起来 / 正在重启）
+    throw err
   }
   return r.json()
 }
@@ -21,6 +23,11 @@ export const api = {
   project: (pid: string) => req<Project>('GET', `/api/projects/${pid}`),
   patch: (pid: string, body: Partial<Project>) => req<any>('PATCH', `/api/projects/${pid}`, body),
   remove: (pid: string) => req<any>('DELETE', `/api/projects/${pid}`),
+  trash: () => req<any[]>('GET', '/api/trash'),
+  trashRestore: (key: string) => req<{ id: string }>('POST', `/api/trash/${key}/restore`),
+  trashPurge: (key: string) => req<any>('DELETE', `/api/trash/${key}`),
+  relink: (pid: string, body: { folder?: string; assetId?: string; path?: string }) =>
+    req<{ relinked: string[]; missing: string[]; job: Job | null }>('POST', `/api/projects/${pid}/relink`, body),
   importPaths: (pid: string, body: { paths?: string[]; folder?: string; recursive?: boolean }) =>
     req<{ assetIds: string[]; job: Job | null }>('POST', `/api/projects/${pid}/import`, body),
   browse: (path: string) => req<any>('GET', `/api/browse?path=${encodeURIComponent(path)}`),

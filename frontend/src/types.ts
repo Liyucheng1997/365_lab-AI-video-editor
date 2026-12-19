@@ -18,6 +18,8 @@ export interface Asset {
   origin: 'import' | 'tts' | 'music' | 'sfx'
   status: 'pending' | 'ready' | 'error'
   error?: string
+  /** 原文件找不到了（被移动或改名），由后端在读取项目时标记 */
+  missing?: boolean
   duration: number
   width: number
   height: number

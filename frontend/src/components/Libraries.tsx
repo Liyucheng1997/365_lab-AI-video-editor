@@ -1,8 +1,10 @@
+import { Pause, Play, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, assetUrl, fileUrl, fmt } from '../api'
 import { useStore } from '../store'
 import type { Asset } from '../types'
 import { addAssetClip, addText } from './Timeline'
+import { ICO } from './ui'
 
 const TEXTS = [
   { preset: 'caption', name: '自由文字', demo: '文字', desc: '任意位置、字号、可加背景框' },
@@ -85,9 +87,9 @@ function AudioRow({ a }: { a: Asset }) {
   }
   return (
     <div className="audio-row" draggable onDragStart={e => e.dataTransfer.setData('application/x-asset', a.id)}>
-      <button className="mini" onClick={toggle}>{playing ? '⏸' : '▶'}</button>
+      <button className="mini" title="试听" onClick={toggle}>{playing ? <Pause size={13} strokeWidth={2} /> : <Play size={13} strokeWidth={2} />}</button>
       <div className="grow"><div className="small">{a.name}</div><div className="muted small">{fmt(a.duration)}{a.lines ? ' · ' + a.lines.map(l => l.zh).join('').slice(0, 16) : ''}</div></div>
-      <button className="mini" title="添加到播放头" onClick={() => addAssetClip(a.id)}>＋</button>
+      <button className="mini" title="添加到播放头" onClick={() => addAssetClip(a.id)}><Plus size={14} strokeWidth={2} /></button>
     </div>
   )
 }
@@ -108,14 +110,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal export" onClick={e => e.stopPropagation()}>
-        <div className="modal-head"><b>导出视频</b><button className="icon" onClick={onClose}>✕</button></div>
-        <div className="pad">
+        <div className="modal-head"><b>导出视频</b><button className="modal-x" onClick={onClose}><X {...ICO} /></button></div>
+        <div className="modal-body">
           <div className="kv"><span>画幅</span><b>{project.settings.width}×{project.settings.height} · {project.settings.fps}fps · H.264</b></div>
           <div className="kv"><span>时长</span><b>{fmt(project.timeline.duration)}</b></div>
           <div className="kv"><span>音频</span><b>AAC 256k · 响度统一到 -14 LUFS（网络平台标准）</b></div>
           <div className="radio-row">
-            <label><input type="radio" checked={quality === 'high'} onChange={() => setQuality('high')} />高质量（防抖 + 慢放光流补帧，母版画质）</label>
-            <label><input type="radio" checked={quality === 'fast'} onChange={() => setQuality('fast')} />快速（不补帧，文件更小，适合先看效果）</label>
+            <label className={quality === 'high' ? 'on' : ''}><input type="radio" checked={quality === 'high'} onChange={() => setQuality('high')} /><span><b>高质量</b><span className="muted small">防抖 + 慢放光流补帧，母版画质</span></span></label>
+            <label className={quality === 'fast' ? 'on' : ''}><input type="radio" checked={quality === 'fast'} onChange={() => setQuality('fast')} /><span><b>快速</b><span className="muted small">不补帧，文件更小，适合先看效果</span></span></label>
           </div>
           {running ? <div className="job-box">
             <div className="bar"><div style={{ width: `${job!.progress * 100}%` }} /></div>
@@ -127,7 +129,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             <h4>已导出</h4>
             {list.map(f => (
               <div key={f.name} className="export-row">
-                <div className="grow"><div className="small">{f.name}</div><div className="muted small">{(f.size / 1048576).toFixed(1)} MB · {new Date(f.time * 1000).toLocaleString()}</div></div>
+                <div className="grow"><div className="small">{f.name}</div><div className="muted small tabular">{(f.size / 1048576).toFixed(1)} MB · {new Date(f.time * 1000).toLocaleString()}</div></div>
                 <a className="btn ghost sm" href={fileUrl(project.id, f.file)} target="_blank">播放</a>
                 <a className="btn ghost sm" href={fileUrl(project.id, f.file, true)}>下载</a>
                 {f.srt && <a className="btn ghost sm" href={fileUrl(project.id, f.srt, true)}>字幕</a>}
